@@ -279,6 +279,22 @@
     background: #cbd5e0;
 }
 
+
+.btn-admin {
+    padding: 8px 20px;
+    background: #667eea;
+    color: white;
+    border-radius: 6px;
+    font-weight: 500;
+    transition: background 0.2s;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-admin:hover {
+    background: #5a67d8;
+}
+
 @media (max-width: 768px) {
     .tasks-grid {
         grid-template-columns: 1fr;

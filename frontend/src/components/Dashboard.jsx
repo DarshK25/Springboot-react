@@ -122,6 +122,9 @@ const Dashboard = () => {
                 <div className="nav-content">
                     <h2>Task Manager</h2>
                     <div className="nav-right">
+                        {user?.roles?.includes('ROLE_ADMIN') && (
+                            <button onClick={() => navigate('/admin')} className="btn-admin">Admin Panel</button>
+                        )}
                         <span className="user-name">Welcome, {user?.name}</span>
                         <button onClick={handleLogout} className="btn-logout">Logout</button>
                     </div>
