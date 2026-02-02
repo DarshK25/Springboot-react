@@ -1,0 +1,159 @@
+version: '3.8'
+
+# ====================================
+# Full Stack Scalable Architecture
+# ====================================
+# Components:
+# - PostgreSQL (Database)
+# - Redis (Caching)
+# - Backend (Spring Boot)
+# - Nginx (Load Balancer/Reverse Proxy)
+# ====================================
+
+services:
+  # ====================================
+  # PostgreSQL Database
+  # ====================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: taskdb-postgres
+    environment:
+      POSTGRES_DB: taskdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - backend-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d taskdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  # ====================================
+  # Redis Cache
+  # ====================================
+  redis:
+    image: redis:7-alpine
+    container_name: taskdb-redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - backend-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ====================================
+  # Spring Boot Backend (Instance 1)
+  # ====================================
+  backend-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: backend-instance-1
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:postgresql://postgres:5432/taskdb
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: 5367566B59703373367639792F423F4528482B4D6251655468576D5A71347437
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+  # ====================================
+  # Spring Boot Backend (Instance 2)
+  # ====================================
+  backend-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: backend-instance-2
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:postgresql://postgres:5432/taskdb
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: 5367566B59703373367639792F423F4528482B4D6251655468576D5A71347437
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+  # ====================================
+  # Nginx Load Balancer
+  # ====================================
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-lb
+    ports:
+      - "80:80"
+      - "9090:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend-1
+      - backend-2
+    networks:
+      - backend-network
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+# ====================================
+# Named Volumes
+# ====================================
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+# ====================================
+# Networks
+# ====================================
+networks:
+  backend-network:
+    driver: bridge
